@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini API Test Bench - SVG Fix</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 2rem;
+            max-width: 800px;
+            margin: 0 auto;
+            background: #f0f0f0;
+        }
+
+        .card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            margin-bottom: 1rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: bold;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            padding: 0.5rem;
+            margin-bottom: 1rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin-right: 10px;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        button.secondary {
+            background: #6c757d;
+        }
+
+        #output {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 1rem;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            overflow-x: auto;
+            min-height: 100px;
+        }
+
+        #image-preview {
+            margin-top: 1rem;
+            border: 2px dashed #999;
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fff;
+        }
+
+        img,
+        svg {
+            max-width: 100%;
+            max-height: 500px;
+            object-fit: contain;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>API Fix Validator</h1>
+
+    <div class="card">
+        <label>API Key</label>
+        <input type="text" id="api-key" value="AIzaSyD2izA9K0VB-on-X3IeS2zMGaWrhA1hTyI">
+
+        <label>Test Strategy</label>
+        <div style="display: flex; gap: 10px; margin-bottom: 1rem;">
+            <button onclick="testPNG()">Test Native PNG (Fails)</button>
+            <button onclick="testSVG()" style="background-color: #28a745;">Test Professional SVG (Fix)</button>
+        </div>
+
+        <label>Prompt</label>
+        <textarea id="prompt" rows="4">Gato fofo estilo livro de colorir.</textarea>
+    </div>
+
+    <div class="card">
+        <h3>Status / Logs</h3>
+        <div id="output">Ready...</div>
+        <div id="image-preview">Preview</div>
+    </div>
+
+    <script type="module">
+        import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
+
+        window.testPNG = async function () {
+            runTest("image/png", "gemini-2.5-flash");
+        }
+
+        window.testSVG = async function () {
+            runTest("text/plain", "gemini-2.5-flash");
+        }
+
+        async function runTest(mimeType, modelName) {
+            const apiKey = document.getElementById('api-key').value;
+            const promptInput = document.getElementById('prompt').value;
+            const outputDiv = document.getElementById('output');
+            const imgPreview = document.getElementById('image-preview');
+
+            outputDiv.innerText = `Testing: ${modelName} | Mime: ${mimeType}\nInitializing...`;
+            imgPreview.innerHTML = "Processing...";
+
+            try {
+                const genAI = new GoogleGenerativeAI(apiKey);
+                const config = {};
+
+                let finalPrompt = promptInput;
+
+                if (mimeType === 'image/png') {
+                    config.responseMimeType = "image/png";
+                } else {
+                    // For SVG, we modify the prompt to ask for code
+                    finalPrompt += "\n\nTECHNICAL: Generate valid SVG Code. ViewBox 0 0 512 512. Black lines only. No markdown.";
+                }
+
+                const model = genAI.getGenerativeModel({
+                    model: modelName,
+                    generationConfig: config
+                });
+
+                outputDiv.innerText += `\nSending prompt...`;
+                const result = await model.generateContent(finalPrompt);
+                const response = await result.response;
+
+                outputDiv.innerText += "\nResponse Received!";
+
+                const candidates = response.candidates;
+                if (!candidates || !candidates.length) throw new Error("No candidates.");
+
+                const part = candidates[0].content.parts[0];
+
+                if (mimeType === 'image/png') {
+                    // WE EXPECT THIS TO FAIL FOR GEMINI 2.5 FLASH
+                    if (part.inlineData) {
+                        imgPreview.innerHTML = `<img src="data:image/png;base64,${part.inlineData.data}" />`;
+                        outputDiv.innerText += "\nSUCCESS: Image generated (Unexpected for this model).";
+                    }
+                } else {
+                    // SVG TEXT MODE
+                    let text = part.text;
+                    outputDiv.innerText += `\nText Length: ${text.length} chars`;
+
+                    // Clean code
+                    text = text.replace(/```xml/gi, '').replace(/```svg/gi, '').replace(/```/g, '').trim();
+                    const start = text.indexOf('<svg');
+                    const end = text.lastIndexOf('</svg>');
+
+                    if (start !== -1 && end !== -1) {
+                        const svg = text.substring(start, end + 6);
+                        imgPreview.innerHTML = svg;
+                        outputDiv.innerText += "\nSUCCESS: Valid SVG Code generated and rendered.";
+                    } else {
+                        outputDiv.innerText += "\nWARNING: Text received but no <svg> tag found.\n" + text.substring(0, 100) + "...";
+                    }
+                }
+
+            } catch (e) {
+                console.error(e);
+                outputDiv.innerText += `\n❌ ERROR: ${e.message}`;
+            }
+        }
+    </script>
+</body>
+
+</html>

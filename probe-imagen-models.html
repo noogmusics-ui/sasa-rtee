@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Imagen Model Probe</title>
+    <style>
+        body {
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Probe Results</h1>
+    <div id="results">Running...</div>
+    <script>
+        const API_KEY = "AIzaSyD2izA9K0VB-on-X3IeS2zMGaWrhA1hTyI";
+
+        async function test(model) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:predict?key=${API_KEY}`;
+            const payload = {
+                instances: [{ prompt: "A cute cat" }],
+                parameters: { sampleCount: 1 }
+            };
+
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const txt = await res.text();
+                return `[${model}] STATUS: ${res.status}\nRESPONSE: ${txt}\n\n`;
+            } catch (e) {
+                return `[${model}] ERROR: ${e.message}\n\n`;
+            }
+        }
+
+        (async () => {
+            let log = "";
+            log += await test("imagen-3.0-generate-001");
+            log += await test("image-generation-001");
+            document.getElementById("results").innerText = log;
+        })();
+    </script>
+</body>
+
+</html>

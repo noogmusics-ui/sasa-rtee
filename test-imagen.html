@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Imagen API Probe</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #222;
+            color: #eee;
+        }
+
+        .log {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-bottom: 1px solid #444;
+        }
+
+        .success {
+            color: #55ff55;
+        }
+
+        .error {
+            color: #ff5555;
+        }
+
+        img {
+            max-width: 300px;
+            border: 2px solid white;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Imagen Endpoint Probe</h1>
+    <div id="status">Starting...</div>
+    <div id="logs"></div>
+
+    <script>
+        const API_KEY = "AIzaSyD2izA9K0VB-on-X3IeS2zMGaWrhA1hTyI";
+
+        // POTENTIAL ENDPOINTS FOR AI STUDIO KEY
+        const MODELS = [
+            "imagen-3.0-generate-001",
+            "image-generation-001",
+            "gemini-ultra-vision"
+        ];
+
+        function log(msg, type = "") {
+            const div = document.createElement("div");
+            div.className = "log " + type;
+            div.innerHTML = new Date().toLocaleTimeString() + ": " + msg;
+            document.getElementById("logs").appendChild(div);
+        }
+
+        async function testModel(model) {
+            log(`Testing <b>${model}</b>...`);
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:predict?key=${API_KEY}`;
+
+            // IMAGEN PAYLOAD STRUCTURE
+            const fullPrompt = `generate a clean, high-contrast black and white coloring page of A cute cartoon cat, bobbie goods style.
+            Style requirements:
+            - Children's coloring book style, cute, Disney/Pixar aesthetic.
+            - THICK, BOLD black outlines only.
+            - PURE WHITE background (no gray backgrounds).
+            - NO shading, NO greyscale, NO filling, NO gradients.
+            - Simple, closed shapes suitable for young children to fill.
+            - Centered composition.`;
+
+            const payload = {
+                instances: [
+                    { prompt: fullPrompt }
+                ],
+                parameters: {
+                    sampleCount: 1,
+                    aspectRatio: "1:1",
+                    personGeneration: "allow_adult",
+                }
+            };
+
+            try {
+                const req = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (req.ok) {
+                    const data = await req.json();
+                    log(`SUCCESS: ${model} returned 200 OK`, "success");
+                    log(JSON.stringify(data).substring(0, 100) + "...", "success");
+
+                    if (data.predictions && data.predictions[0]) {
+                        // Check if bytesBase64 or mimeType
+                        const b64 = data.predictions[0].bytesBase64 || data.predictions[0].mimeType ? "FOUND IMAGE DATA" : "NO IMAGE DATA";
+                        log(`Payload Check: ${b64}`, "success");
+                        if (data.predictions[0].bytesBase64) {
+                            const img = document.createElement("img");
+                            img.src = "data:image/png;base64," + data.predictions[0].bytesBase64;
+                            document.getElementById("logs").appendChild(img);
+                        }
+                    }
+                    return true;
+                } else {
+                    const err = await req.text();
+                    log(`FAIL: ${model} returned ${req.status}: ${err}`, "error");
+                    return false;
+                }
+            } catch (e) {
+                log(`ERROR: ${e.message}`, "error");
+                return false;
+            }
+        }
+
+        async function listModels() {
+            log("Listing available models...");
+            const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${API_KEY}`;
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data.models) {
+                    log("<b>Available Models:</b>", "success");
+                    data.models.forEach(m => {
+                        log(`${m.name} - ${m.supportedGenerationMethods.join(", ")}`);
+                    });
+                } else {
+                    log("Could not list models: " + JSON.stringify(data), "error");
+                }
+            } catch (e) {
+                log("Error listing models: " + e.message, "error");
+            }
+        }
+
+        async function runTests() {
+            await listModels();
+            // Optional: try the default model test after listing
+            // for (const m of MODELS) { ... }
+        }
+
+        runTests();
+    </script>
+</body>
+
+</html>

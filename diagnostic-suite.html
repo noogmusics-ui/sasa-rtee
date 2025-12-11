@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Diagnostic Suite v1.0</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding: 2rem;
+            background: #1a1a1a;
+            color: white;
+        }
+
+        .card {
+            background: #2d2d2d;
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            border: 1px solid #404040;
+        }
+
+        h1,
+        h2 {
+            color: #4ECDC4;
+        }
+
+        button {
+            background: #4ECDC4;
+            color: black;
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-right: 1rem;
+        }
+
+        button.red {
+            background: #FF6B6B;
+            color: white;
+        }
+
+        #log-container {
+            font-family: monospace;
+            background: black;
+            padding: 1rem;
+            border-radius: 4px;
+            height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            color: #00ff00;
+        }
+
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+
+        .success {
+            background: #28a745;
+            color: white;
+        }
+
+        .failure {
+            background: #dc3545;
+            color: white;
+        }
+
+        #preview {
+            margin-top: 1rem;
+            background: white;
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        img,
+        svg {
+            max-width: 100%;
+            max-height: 300px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>🛠️ Gemini Diagnostic Suite</h1>
+
+    <div class="card">
+        <h2>1. Strategy Tests</h2>
+        <p>Test the two possible generation strategies against the `gemini-2.5-flash` model.</p>
+
+        <div style="margin-bottom: 1rem;">
+            <button class="red" onclick="testNativePNG()">Test A: Native PNG (Mandate)</button>
+            <button onclick="testSVG()">Test B: Vector Engine (Fix)</button>
+        </div>
+
+        <div id="status-area">Ready.</div>
+    </div>
+
+    <div class="card">
+        <h2>2. Live Logs</h2>
+        <div id="log-container">Initializing...</div>
+    </div>
+
+    <div class="card">
+        <h2>3. Preview</h2>
+        <div id="preview">Image Preview Area</div>
+    </div>
+
+    <script type="module">
+        import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
+
+        const API_KEY = "AIzaSyD2izA9K0VB-on-X3IeS2zMGaWrhA1hTyI";
+        const genAI = new GoogleGenerativeAI(API_KEY);
+        const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+
+        function log(msg, type = 'info') {
+            const div = document.getElementById('log-container');
+            const timestamp = new Date().toLocaleTimeString();
+            let color = '#fff';
+            if (type === 'error') color = '#FF6B6B';
+            if (type === 'success') color = '#2ecc71';
+
+            div.innerHTML += `\n<span style="color:${color}">[${timestamp}] ${msg}</span>`;
+            div.scrollTop = div.scrollHeight;
+        }
+
+        window.testNativePNG = async function () {
+            log("--- STARTING TEST A: NATIVE PNG ---");
+            document.getElementById('preview').innerHTML = "Testing PNG...";
+
+            try {
+                const nativeModel = genAI.getGenerativeModel({
+                    model: "gemini-2.5-flash",
+                    generationConfig: { responseMimeType: "image/png" }
+                });
+
+                log("Sending request (image/png)...");
+                const result = await nativeModel.generateContent("Gato simples desenhado");
+
+                log("Response received.");
+                const response = result.response;
+
+                // This part usually fails if mimeType is not supported
+                if (response.candidates[0].content.parts[0].inlineData) {
+                    log("SUCCESS! Inline Data Found!", 'success');
+                    const b64 = response.candidates[0].content.parts[0].inlineData.data;
+                    document.getElementById('preview').innerHTML = `<img src="data:image/png;base64,${b64}" />`;
+                } else {
+                    log("FAILURE: No inline data. Likely text response.", 'error');
+                }
+
+            } catch (e) {
+                log(`CRITICAL ERROR: ${e.message}`, 'error');
+                document.getElementById('preview').innerHTML = "ERROR";
+                if (e.message.includes("400")) log("CONFIRMED: Error 400 (Mimetype Not Allowed).", 'error');
+            }
+        }
+
+        window.testSVG = async function () {
+            log("--- STARTING TEST B: VECTOR ENGINE (SVG) ---");
+            document.getElementById('preview').innerHTML = "Testing SVG...";
+
+            try {
+                // Default config is text/plain
+                const prompt = "Gere APENAS o código SVG de um gato. Viewbox 0 0 512 512. Stroke black.";
+                log("Sending request (text/plain)...");
+
+                const result = await model.generateContent(prompt);
+                const text = result.response.text();
+
+                log(`Response received (${text.length} chars). Checking validity...`);
+
+                if (text.includes("<svg") && text.includes("</svg>")) {
+                    log("VALIDATION: <svg> tags found.", 'success');
+
+                    // Clean
+                    let clean = text.replace(/```xml/g, '').replace(/```svg/g, '').replace(/```/g, '').trim();
+                    const s = clean.indexOf('<svg');
+                    const e = clean.lastIndexOf('</svg>');
+                    clean = clean.substring(s, e + 6);
+
+                    document.getElementById('preview').innerHTML = clean;
+                    log("SUCCESS: SVG Rendered.", 'success');
+                } else {
+                    log("FAILURE: Invalid SVG code.", 'error');
+                }
+
+            } catch (e) {
+                log(`ERROR: ${e.message}`, 'error');
+            }
+        }
+    </script>
+</body>
+
+</html>

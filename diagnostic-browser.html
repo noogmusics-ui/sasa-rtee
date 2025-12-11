@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Vision API Diagnostic</title>
+    <style>
+        body {
+            font-family: monospace;
+            max-width: 800px;
+            margin: 20px auto;
+            background: #222;
+            color: #eee;
+        }
+
+        .success {
+            color: #00ff00;
+        }
+
+        .error {
+            color: #ff5555;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #444;
+            color: white;
+            border: none;
+        }
+
+        pre {
+            background: #111;
+            padding: 10px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>🔍 Vision API Diagnostic</h1>
+    <p>This tool will test your API keys to find one that supports Image Vision.</p>
+
+    <button class="btn" onclick="runDiagnostics()">🚀 RUN DIAGNOSTIC</button>
+
+    <div id="logs"></div>
+
+    <script>
+        const KEYS = [
+            { name: "Key A (photocolor)", value: "AIzaSyDOT8LMDJxS7cXlkS70ERjJA7Ntj4qBu1A" },
+            { name: "Key B (debug)", value: "AIzaSyD2izA9K0VB-on-X3IeS2zMGaWrhA1hTyI" }
+        ];
+
+        const MODELS = ["gemini-1.5-flash", "gemini-1.5-pro"];
+
+        const BASE64_IMG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+        function log(msg, type = "") {
+            const div = document.createElement("div");
+            div.innerHTML = msg;
+            if (type) div.className = type;
+            document.getElementById("logs").appendChild(div);
+        }
+
+        async function testKeyModel(keyName, keyValue, model) {
+            log(`Testing <b>${keyName}</b> with <b>${model}</b>...`);
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${keyValue}`;
+
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: "What color is this in 1 word?" },
+                        { inlineData: { mimeType: "image/png", data: BASE64_IMG } }
+                    ]
+                }]
+            };
+
+            try {
+                const response = await fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                const json = await response.json();
+
+                if (json.error) {
+                    log(`❌ FAILED: ${json.error.message}`, "error");
+                    return false;
+                } else if (json.candidates && json.candidates[0].content) {
+                    const ans = json.candidates[0].content.parts[0].text;
+                    log(`✅ SUCCESS! Vision worked! Answer: "${ans}"`, "success");
+                    return true;
+                } else {
+                    log(`⚠️ UNKNOWN RESPONSE: ${JSON.stringify(json)}`, "error");
+                    return false;
+                }
+            } catch (e) {
+                log(`❌ NETWORK ERROR: ${e.message}`, "error");
+                return false;
+            }
+        }
+
+        async function runDiagnostics() {
+            document.getElementById("logs").innerHTML = "";
+            log("--- STARTING TESTS ---");
+
+            let foundFunc = false;
+
+            for (const key of KEYS) {
+                for (const model of MODELS) {
+                    const success = await testKeyModel(key.name, key.value, model);
+                    if (success) {
+                        foundFunc = true;
+                        log(`<br>🎉 <b>SOLUTION FOUND:</b> Use Key <b>${key.name}</b> with Model <b>${model}</b>`, "success");
+                        log(`KEY VALUE: ${key.value}`);
+                        return; // Stop after first success
+                    }
+                    await new Promise(r => setTimeout(r, 1000)); // Rate limit pause
+                }
+            }
+
+            if (!foundFunc) {
+                log("<br>❌ ALL TESTS FAILED. Likely caused by:", "error");
+                log("1. Both API Keys are quota exhausted or invalid.");
+                log("2. Google AI Studio Vision is not enabled for these keys.");
+            }
+        }
+    </script>
+</body>
+
+</html>

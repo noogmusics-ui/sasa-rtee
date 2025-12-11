@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Model Discovery Tool</title>
+    <style>
+        body {
+            background: #111;
+            color: #eee;
+            font-family: monospace;
+            padding: 20px;
+        }
+
+        button {
+            cursor: pointer;
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            font-size: 16px;
+            margin: 5px;
+        }
+
+        .log {
+            margin-top: 10px;
+            padding: 10px;
+            border-left: 3px solid #555;
+            white-space: pre-wrap;
+            background: #222;
+        }
+
+        .success {
+            border-color: #0f0;
+            color: #0f0;
+        }
+
+        .error {
+            border-color: #f00;
+            color: #f66;
+        }
+
+        img {
+            max-width: 200px;
+            border: 2px solid white;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Gemini Image Capability Probe</h1>
+    <p>Testing API Key: AIzaSy... (Hardcoded)</p>
+
+    <div>
+        <button onclick="testModel('gemini-2.5-flash')">Test 2.5 Flash</button>
+        <button onclick="testModel('gemini-2.0-flash-exp')">Test 2.0 Flash Exp</button>
+        <button onclick="testModel('gemini-1.5-pro')">Test 1.5 Pro</button>
+        <button onclick="testModel('gemini-1.5-flash')">Test 1.5 Flash</button>
+        <p>Experimental / Alpha Models</p>
+        <button onclick="testModel('gemini-2.0-flash')">Test 2.0 Flash</button>
+    </div>
+
+    <div id="results"></div>
+
+    <script>
+        const API_KEY = "AIzaSyD2izA9K0VB-on-X3IeS2zMGaWrhA1hTyI";
+
+        async function testModel(modelName) {
+            const div = document.createElement('div');
+            div.className = 'log';
+            div.innerText = `Probing ${modelName}...`;
+            document.getElementById('results').prepend(div);
+
+            const body = {
+                contents: [{ parts: [{ text: "Draw a simple smiley face" }] }],
+                generationConfig: {
+                    responseMimeType: "image/png"
+                }
+            };
+
+            try {
+                const response = await fetch(
+                    `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${API_KEY}`,
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(body)
+                    }
+                );
+
+                if (!response.ok) {
+                    const txt = await response.text();
+                    div.className = 'log error';
+                    div.innerText += `\nHTTP Error ${response.status}: ${txt}`;
+                    return;
+                }
+
+                const json = await response.json();
+
+                if (json.candidates && json.candidates[0].content.parts[0].inlineData) {
+                    div.className = 'log success';
+                    div.innerText += `\nSUCCESS! Native PNG supported.`;
+                    const b64 = json.candidates[0].content.parts[0].inlineData.data;
+                    div.innerHTML += `<br><img src="data:image/png;base64,${b64}" />`;
+                } else {
+                    div.className = 'log error';
+                    div.innerText += `\nResponse OK but no image data found. (Text response?)`;
+                    console.log(json);
+                }
+
+            } catch (e) {
+                div.className = 'log error';
+                div.innerText += `\nException: ${e.message}`;
+            }
+        }
+    </script>
+</body>
+
+</html>

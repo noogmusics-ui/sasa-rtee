@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Descobridor de Modelos</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #222;
+            color: #fff;
+        }
+
+        .card {
+            background: #333;
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        button {
+            background: #00cec9;
+            color: black;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            cursor: pointer;
+            display: block;
+            width: 100%;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+            border-bottom: 1px solid #444;
+            padding: 5px;
+        }
+
+        .model-item {
+            color: #81ecec;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="card">
+        <h1>📡 Descobridor de Modelos API</h1>
+        <p>Como os modelos 'padrão' falharam, vamos perguntar para o Google o que ESTÁ disponível para suas chaves.</p>
+        <button onclick="discoverModels()">LISTAR MODELOS DISPONÍVEIS</button>
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const KEYS = [
+            { name: "Chave 1 (PhotoColor)", value: "AIzaSyDOT8LMDJxS7cXlkS70ERjJA7Ntj4qBu1A" },
+            { name: "Chave 2 (Debug)", value: "AIzaSyD2izA9K0VB-on-X3IeS2zMGaWrhA1hTyI" }
+        ];
+
+        function log(msg) {
+            const div = document.createElement("div");
+            div.className = "log-entry";
+            div.innerHTML = msg;
+            document.getElementById("results").appendChild(div);
+        }
+
+        async function listModelsForKey(keyItem) {
+            log(`-----------------------------------`);
+            log(`🔎 Consultando: <b>${keyItem.name}</b>...`);
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${keyItem.value}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.error) {
+                    log(`❌ ERRO: ${data.error.message}`);
+                } else if (data.models) {
+                    log(`✅ SUCESSO! Modelos encontrados: ${data.models.length}`);
+                    let foundVision = false;
+
+                    data.models.forEach(m => {
+                        const methods = m.supportedGenerationMethods.join(", ");
+                        const isVision = methods.includes("generateContent"); // "generateContent" is generic, but usually implies multimodal for newer models
+                        log(`<span class="model-item">${m.name}</span> <br> <small>Métodos: ${methods}</small>`);
+
+                        if (m.name.includes("gemini-1.5") || m.name.includes("vision")) {
+                            foundVision = true;
+                            log(`⭐ INTERESSANTE: ${m.name}`);
+                        }
+                    });
+
+                } else {
+                    log(`⚠️ Resposta vazia (sem modelos).`);
+                }
+            } catch (e) {
+                log(`❌ ERRO DE REDE: ${e.message}`);
+            }
+        }
+
+        async function discoverModels() {
+            document.getElementById("results").innerHTML = "Consultando...";
+            for (const key of KEYS) {
+                await listModelsForKey(key);
+            }
+            log("-----------------------------------");
+            log("FIM DA BUSCA");
+        }
+    </script>
+</body>
+
+</html>

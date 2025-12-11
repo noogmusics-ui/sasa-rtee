@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Área de Alunos</title>
+    <style>
+        :root {
+            --color-primary: #6C5CE7;
+            --color-secondary: #00CEC9;
+            --color-bg: #f5f6fa;
+            --font-main: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--color-bg);
+            min-height: 100vh;
+        }
+
+        /* Protection */
+        body {
+            display: none;
+        }
+
+        .navbar {
+            background: white;
+            padding: 15px 30px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: var(--color-primary);
+        }
+
+        .logout-btn {
+            color: #e17055;
+            text-decoration: none;
+            font-size: 0.9rem;
+            border: 1px solid #e17055;
+            padding: 5px 15px;
+            border-radius: 20px;
+            transition: all 0.2s;
+        }
+
+        .logout-btn:hover {
+            background: #e17055;
+            color: white;
+        }
+
+        .main-content {
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        h1 {
+            color: #2d3436;
+            margin-bottom: 30px;
+        }
+
+        .welcome-sub {
+            color: #636e72;
+            font-size: 1.1rem;
+            margin-top: -20px;
+            margin-bottom: 40px;
+        }
+
+        .modules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .module-card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s;
+            cursor: pointer;
+            text-decoration: none;
+            color: inherit;
+            border: 2px solid transparent;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .module-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--color-primary);
+        }
+
+        .icon-circle {
+            width: 80px;
+            height: 80px;
+            background: #e0dcfc;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: var(--color-primary);
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #2d3436;
+        }
+
+        .card-desc {
+            color: #b2bec3;
+            font-size: 0.9rem;
+        }
+
+        .locked-card {
+            opacity: 0.6;
+            cursor: not-allowed;
+            position: relative;
+        }
+
+        .locked-card:hover {
+            transform: none;
+            border-color: transparent;
+        }
+
+        .lock-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 1.2rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav class="navbar">
+        <div class="logo">🎨 Área de Atividades</div>
+        <a href="#" onclick="logout()" class="logout-btn">Sair</a>
+    </nav>
+
+    <div class="main-content">
+        <h1 id="welcomeUser">Bem-vindo à sua Área de Atividades!</h1>
+        <p class="welcome-sub">Selecione uma atividade abaixo para começar.</p>
+
+        <div class="modules-grid">
+            <!-- Modulo ColorLab -->
+            <a href="colorlab.html" class="module-card">
+                <div class="icon-circle">🎨</div>
+                <div class="card-title">ColorLab</div>
+                <div class="card-desc">Oficina de desenhos para colorir com Inteligência Artificial.</div>
+            </a>
+
+            <!-- Modulo PhotoColor (NOVO) -->
+            <a href="photocolor.html" class="module-card">
+                <div class="icon-circle">📷</div>
+                <div class="card-title">PhotoColor</div>
+                <div class="card-desc">Transforme suas fotos em desenhos para colorir.</div>
+            </a>
+
+            <!-- Modulo Bloqueado Exemplo -->
+            <div class="module-card locked-card">
+                <div class="lock-badge">🔒</div>
+                <div class="icon-circle" style="background: #dfe6e9; color: #b2bec3;">📚</div>
+                <div class="card-title">Biblioteca de Histórias</div>
+                <div class="card-desc">Em breve...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Access Protection
+        if (!localStorage.getItem('auth')) {
+            window.location.href = 'index.html';
+        } else {
+            document.body.style.display = 'block';
+            const email = localStorage.getItem('userEmail') || 'Aluno';
+            document.getElementById('welcomeUser').innerText = `Bem-vindo, ${email.split('@')[0]}!`;
+        }
+
+        function logout() {
+            localStorage.removeItem('auth');
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+
+</html>
